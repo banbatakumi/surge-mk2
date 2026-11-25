@@ -3,11 +3,11 @@
 !!! summary "要点"
     - 自動運転の方式は、すべて **`Planner` という同じ形**にはめてあり、GUI から切り替えられます。
     - 守る約束は 4 つだけで、新しい方式はファイル 1 つと一覧への 1 行で足せます。
-    - 方式ごとの中身は、仕組みの近いものをまとめた 8 つのページで説明します（下の表）。
+    - 方式ごとの中身は、仕組みの近いものをまとめた 9 つのページで説明します（下の表）。
 
 
 !!! note "【設計の説明】"
-    対象: [`raspi/auto/`][auto-dir]。確認した版: 上位 `2d0a44e`（2026-11-09）。各モードの検証の状態は、それぞれのページの冒頭に書いています。
+    対象: [`raspi/auto/`][auto-dir]。確認した版: 上位 `8ee583b`（2026-11-20）。各モードの検証の状態は、それぞれのページの冒頭に書いています。
 
 ## planner の約束
 
@@ -38,12 +38,11 @@
 | [`ftg`](lidar-reactive.md#follow-the-gap) | Follow the Gap | LiDAR | 不要 | 最も広く空いている方向へ |
 | [`de`](lidar-reactive.md#disparity-extender) | Disparity Extender | LiDAR | 不要 | 通れない隙間を先に塞いでから、一番遠い帯を狙う |
 | [`dp`](lidar-reactive.md#disparity-pursuit) | Disparity Pursuit | LiDAR | 不要 | DE の安全マージン ＋ FTG の Pure Pursuit 舵角 ＋ ヒステリシス |
-| [`ftg_cam`](camera.md#follow-the-gapカメラ) | Follow the Gap（カメラ） | カメラ（擬似 LiDAR） | 不要 | `ftg` を擬似 LiDAR（`scan/cam`）で流用 |
-| [`cam_centerline`](camera.md#カメラ中心線) | カメラ中心線 | カメラ | 不要 | 走行可能領域の回廊の中心線を追従 |
 | [`cam_e2e`](imitation.md) | カメラ E2E | カメラ | 不要 | 画像から操舵を直接回帰（模倣学習） |
 | [`line_trace`](camera.md#ライントレース) | ライントレース | カメラ | 不要 | 白線を追う |
 | [`e2e_lidar`](reinforcement.md) | LiDAR E2E | LiDAR | 不要 | 強化学習した方策（ONNX） |
 | [`e2e_fusion`](e2e-fusion.md) | E2E 融合 | LiDAR ＋ カメラ ＋ 車両状態 | 不要 | 記録から模倣学習し、出した経路点を追う（記録を録ったコース向け） |
+| [`stereo_e2e`](stereo-e2e.md) | ステレオ E2E（カメラだけ） | 前方ステレオ ＋ 車両状態 | 不要 | LiDAR を使わず、学習した経路点を MPC で追う |
 | [`slam2d_route`](map-driving.md) | 経路選択走行 | LiDAR ＋ IMU ＋ 車速 | **作る** | 地図→道路グラフ→経路→周回 |
 | [`follow_object`](follow.md) | 対象追従 | カメラ ＋ LiDAR | 不要 | 映像上で選んだ対象との車間距離を保つ |
 | [`park_to_point`](park.md) | 駐車 | LiDAR | 局所のみ | 指定位置・向きへ自律的に接近して停止 |
@@ -57,10 +56,11 @@
 | ページ | モード | 一言で |
 |---|---|---|
 | [LiDAR で空いている方向へ](lidar-reactive.md) | `ftg`・`de`・`dp` | 地図なし。点群から毎周期「どこへ向かうか」を決める |
-| [カメラで道を見る](camera.md) | `ftg_cam`・`cam_centerline`・`line_trace` | 走行可能な領域や白線を認識し、地面の座標に直して追う |
+| [カメラで道を見る](camera.md) | `line_trace` | 白線を認識し、地面の座標に直して追う |
 | [模倣学習（カメラ E2E）](imitation.md) | `cam_e2e` | 手本の運転を真似て、画像から舵を直接出す |
 | [強化学習（LiDAR E2E）](reinforcement.md) | `e2e_lidar` | シミュレータで試行錯誤した方策で、点群から舵と速度を出す |
 | [E2E 融合（LiDAR ＋ カメラ）](e2e-fusion.md) | `e2e_fusion` | 点群・画像・車両状態から前方の経路点を出し、推測航法でずらして追う |
+| [ステレオ E2E（カメラだけ）](stereo-e2e.md) | `stereo_e2e` | 左右の画像と視差から経路点を出す。走るときは LiDAR を使わない |
 | [地図を作って走る](map-driving.md) | `slam2d_route` | 地図・自己位置・走行ライン・経路選択・追い抜き |
 | [対象を追う](follow.md) | `follow_object` | 映像で選んだ相手との距離を保って付いていく |
 | [駐車する](park.md) | `park_to_point` | クリックした位置と向きへ、障害物を避けて入る |

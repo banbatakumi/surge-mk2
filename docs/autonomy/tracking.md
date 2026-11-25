@@ -7,7 +7,7 @@
 
 
 !!! info "【シム／ホスト検証】＋【実機確認】（周回で使用）"
-    対象: [`purepursuit.py`][pp-py]、[`mpc.py`][mpc-py]、[`speedctl.py`][speedctl-py]、[`understeer.py`][us-py]、[`slam2d_raceline.py`][raceline-py] の追従と速度指令の部分。確認した版: 上位 `2d0a44e`。
+    対象: [`purepursuit.py`][pp-py]、[`mpc.py`][mpc-py]、[`speedctl.py`][speedctl-py]、[`understeer.py`][us-py]、[`slam2d_raceline.py`][raceline-py] の追従と速度指令の部分。確認した版: 上位 `8ee583b`。
     MPC 追従（`ctrl_mode` = 1）は 2026-10-13 の実機走行の解析にも登場します（開発記録: MPC の修正で舵指令の毎周期の反転が 47〜68 % → 20 %）。
     Pure Pursuit との実機での優劣の比較記録は確認できていません。
 
@@ -128,6 +128,8 @@ $$
 - `numpy` だけで N×N の QP にし、箱制約（舵角限界と舵角レート）を**射影ニュートン法**で解きます。
   **FISTA は条件数が悪く 40 反復でも収束せず、舵が振動した**ので使いません。`scipy`・`cvxpy` は Pi の依存に無いので使いません。
 - 制約なしの解析解を箱へ射影して初期値にするので、制約が効かない場面（ほとんど）はその場で収束します。
+- 舵角レートの上限は、`vehicle.toml` の `[safety] cmd_steer_rate_limit_rad_s`（今 7.0 rad/s。STM32 へ送る指令のレート制限と同じ値）から渡します（2026-11-18〜）。
+- **向きのずれが線形化の範囲を超えたら解きません。** \(|e_\psi|\) が 1.2 rad を超えたとき、または経路の接線や曲率が取れないときは、Pure Pursuit の舵を返し、理由を表示に出します（2026-11-17〜）。
 
 ## 速度指令
 

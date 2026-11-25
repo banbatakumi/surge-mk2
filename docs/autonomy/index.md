@@ -7,7 +7,7 @@
 
 
 !!! note "【設計の説明】"
-    確認した版: 上位 `7c7054e`（2026-11-15）。コードは [`surge_mk2/raspi/`][raspi-dir]。
+    確認した版: 上位 `8ee583b`（2026-11-20）。コードは [`surge_mk2/raspi/`][raspi-dir]。
 
 Pi 側は**ノードごとに別プロセス**で、ZeroMQ の PUB/SUB と共有メモリでつないでいます。
 1 つのプロセスが落ちても、ほかが巻き込まれないようにするためです。
@@ -20,14 +20,14 @@ Pi 側は**ノードごとに別プロセス**で、ZeroMQ の PUB/SUB と共有
 | `telemetry_node` | バス、WebSocket | `cmd`、`auto/ctrl` ほか | ブラウザ GUI との橋渡し、操縦権、デッドマン、自律走行の中継 |
 | `planning_node` | `scan` ほか、`vehicle_state`、`auto/ctrl` | `auto/cmd`、`auto/state`、`auto/map` | 走行モード（planner）を動かして指令を作る |
 | `camera_node` | CSI カメラ 2 台（前方のステレオ） | `image/front`（右＝主）・`image/left`（左）（共有メモリへの参照） | 画像の取り込み。ステレオが要る間だけ左カメラを回し、左右を同期させる |
-| `stereo_node` | `image/front`・`image/left` | `scan/stereo`、`stereo/depth`、`stereo/info` | 左右の画像を照合して、LiDAR より低い障害物の点を出す（[下](#stereo)） |
-| `cam_perception_node` | 画像 | `scan/cam`、`path/cam`、`cam/mask` | 走行可能領域のセグメンテーション（ONNX）→ 擬似 LiDAR |
+| `stereo_node` | `image/front`・`image/left` | `scan/stereo`、`stereo/depth`、`stereo/info`、`stereo/disp` | 左右の画像を照合して、LiDAR より低い障害物の点を出す（[下](#stereo)） |
 | `cam_e2e_node` | 画像 | `cam_e2e/cmd` | 画像から操舵を直接回帰（模倣学習） |
 | `e2e_fusion_node` | `scan`・画像・`vehicle_state` | `e2e_fusion/plan` | 点群・画像・車両状態から前方の経路点を推論（[E2E 融合](modes/e2e-fusion.md)） |
+| `stereo_e2e_node` | `stereo/disp`・左右の画像・`vehicle_state` | `stereo_e2e/plan` | 視差の帯と左右の画像から前方の経路点を推論。LiDAR を使わない（[ステレオ E2E](modes/stereo-e2e.md)） |
 | `line_perception_node` | 画像 | `line/cam` | 白線検出（古典的な色しきい値） |
 | `cam_track_node` | 画像 + `scan` | `track/target` | 対象追従用のトラッキング |
 | `arrow_signal_node` | 画像 | `route/select` | 矢印信号の認識（HSV しきい値） |
-| `logger_node` | バス全体 | mcap ファイル | 記録 |
+| `logger_node` | バス全体 | mcap ファイル | 記録。バスの全トピックを録る（深度の映像は表示用の 1 本だけ、ハートビートは 1 Hz に間引く）。録り漏れはテストで検査する |
 | `video_node` | 画像（共有メモリ） | mp4 ファイル（Pi の `logs/`） | GUI の録画ボタンで `telemetry_node` が起動する。左右カメラの映像を 30 fps の mp4 に録る（`_front.mp4`・`_left.mp4`） |
 | `replay_node` | `.sfl` 記録 | `io_node` と同じバスの出力 | 記録の再生（実機なしの開発用） |
 
@@ -40,21 +40,26 @@ LiDAR は路面から 0.095 m の高さの面しか測らないので、それ�
 
 | 項目 | 内容 |
 |---|---|
-| 照合 | OpenCV の StereoSGBM（ブロック 5、視差 96）。640 幅のまま、平行化した画像の 150〜260 行の帯だけを 10 Hz で照合する |
+| 照合 | OpenCV の StereoSGBM（ブロック 5、視差 96）。640 幅のまま、平行化した画像の 150〜260 行の帯だけを照合する。取り違えを減らすため `uniquenessRatio` は 25 |
 | 出力 `scan/stereo` | 床より上・高さ 20 cm 以下の点を、1° ごとの距離にしたもの（型は LiDAR と同じ `Scan`）。**0 は「見つからない」で、「空いている」ではない** |
+| 出力 `stereo/disp` | 視差を縮めた格子（[ステレオ E2E](modes/stereo-e2e.md) の入力） |
 | 出力 `stereo/depth` | 視差を色にした JPEG。GUI の深度映像（`/ws/camera/depth`）に出す |
-| いつ照合するか | ARM 中（自動停止の入力にするため、モードに関わらず）か、深度映像を誰かが見ている間だけ。それ以外は左カメラも止める |
-| 遅れ | 撮影から `scan/stereo` まで中央値 47 ms（Pi 5、1.5 GHz） |
+| いつ照合するか | ARM 中は 15 Hz（自動停止の入力にするため、モードに関わらず）。DISARM 中は深度映像を誰かが見ている間だけ 1 Hz。それ以外は左カメラも止める |
+| 遅れ | 撮影から `scan/stereo` まで中央値 47 ms（Pi 5、1.5 GHz、10 Hz のとき）。15 Hz・ARM（止めた車）では中央値 40.5 ms・90 % 点 42 ms |
 
 設計の判断:
 
 - **StereoBM ではなく SGBM。** BM は模様の無い面で取り違え、偽の近い障害物を出しました。
 - **行の帯を 260 行で切る。** それより下には左右とも自分の車体が写り、0.3 m 先の偽の障害物になっていました。代わりに、床が見えるのは車の中央で約 1.1 m より先になります。
 - **左右がそろった組だけを使う。** 左右の撮影時刻の差が 0.5 ms 以内のとき（`synced`）だけ照合します。そろっていない間は「何も見ていない」空の `Scan` を出します。
-- **照合した距離は学習の入力に混ぜない。** 障害物の点として、古典的な処理で使います。原因を切り分けやすくするためです。模倣学習や E2E 融合には、左右の生の画像 2 枚をそのまま入れます。
+- **照合した距離は、点群としては学習の入力に混ぜない。** 障害物の点として、古典的な処理で使います。原因を切り分けやすくするためです。模倣学習や E2E 融合には、左右の生の画像 2 枚をそのまま入れます。
+  [ステレオ E2E](modes/stereo-e2e.md) だけは、距離ではなく視差を縮めた格子を入力にします。
+- **カメラは YUV420 で取り込み、照合は Y 面（明るさ）をそのまま使います**（2026-11-17〜）。左カメラは露光・ゲインに加えてホワイトバランスも主カメラから写し、左右の色をそろえます。
+- **同期中は露光を短く抑えます**（ゲイン 8 倍までは露光 8 ms 以下）。走行中の動きブレで照合が崩れるためです。
+- 照合のスレッド数は 2 です。3・4 も試しましたが、増やすほど遅くなり電流も増えました（2026-11-19）。
 
-`io_node` は `scan/stereo` の点を STM32 へ 10 Hz で送り（`STEREO_OBS`）、STM32 が自動停止の判定に使います（[安全層](../control/safety.md#stereo-auto-stop)）。
-自動運転のモードの中でステレオを使う（段階 5）のは、方針を決めただけでまだ作っていません（[検証状況](../development/status.md)）。
+`io_node` は `scan/stereo` の点を STM32 へ照合のたびに送り（`STEREO_OBS`、ARM 中 15 Hz）、STM32 が自動停止の判定に使います（[安全層](../control/safety.md#stereo-auto-stop)）。
+自動運転のモードでは、カメラ E2E と E2E 融合が左右の画像を、[ステレオ E2E](modes/stereo-e2e.md)（2026-11-17〜、未実走）が視差も入力にしています（[検証状況](../development/status.md)）。
 
 ## バスの設計
 

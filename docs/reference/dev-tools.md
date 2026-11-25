@@ -7,7 +7,7 @@
 
 !!! note "【出典】"
     ソフトの道具は、各リポジトリの依存の定義（`requirements.txt`・`package.json`・`Makefile`・`.ioc`）と CI の設定から書き出しています。
-    設計・製作・書き込み器・エディタは、本人への聞き取り（2026-11-10）によるものです。確認した版: 上位 `7c7054e`、ファーム `fc6956c`。
+    設計・製作・書き込み器・エディタは、本人への聞き取り（2026-11-10）によるものです。確認した版: 上位 `8ee583b`、ファーム `d6885be`。
 
 ## 設計・製作
 
@@ -54,6 +54,7 @@
 | グラフ | uPlot |
 | 状態の管理 | zustand |
 | 通信のデータ形式 | MessagePack（`@msgpack/msgpack`） |
+| 静的検査・テスト | ESLint（react-hooks）、vitest、knip（使われていないコードの検出）。CI には入れておらず、手元で回す |
 
 ## 補助ツール・シミュレータ・学習
 
@@ -63,8 +64,7 @@
 | シミュレータの俯瞰ビュー | pygame |
 | 校正の当てはめ・グラフ | scipy、matplotlib |
 | 記録の閲覧 | Foxglove |
-| 模倣学習・セグメンテーション | PyTorch、torchvision |
-| 半自動のアノテーション | Segment Anything（SAM） |
+| 模倣学習・E2E | PyTorch、torchvision |
 | 強化学習 | Stable-Baselines3（PPO）、Gymnasium |
 | モデルの書き出し | ONNX |
 

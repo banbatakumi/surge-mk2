@@ -128,6 +128,7 @@ nav:
           - 模倣学習（カメラ E2E）: autonomy/modes/imitation.md
           - 強化学習（LiDAR E2E）: autonomy/modes/reinforcement.md
           - E2E 融合（LiDAR ＋ カメラ）: autonomy/modes/e2e-fusion.md
+          - ステレオ E2E（カメラだけ）: autonomy/modes/stereo-e2e.md
           - 地図を作って走る: autonomy/modes/map-driving.md
           - 対象を追う: autonomy/modes/follow.md
           - 駐車する: autonomy/modes/park.md

@@ -3,14 +3,14 @@
 !!! summary "要点"
     - 空転を抑える **TC**、ロックを防ぐ **ABS**、片輪が浮いたときの対策の 3 つが、**同じ形の PI 制御**でトルクの上限を決めます（TC と片輪浮き対策は `TractionLimiter`、ABS は `SlipLimiter`）。
     - 前輪で測った車速と後輪の周速の差から滑りを求め、連続の PI 制御で**トルクの上限**を決めます。
-    - 目標のスリップ率は実機で測ったタイヤの曲線から、ゲインは実機で交差周波数を振って決めます。今のファーム（TC を作り直した版）は実機に書き込まれておらず、ゲインも録り直していません。
+    - 目標のスリップ率は TC・ABS とも **0.15 に固定**し、ゲインは後輪の慣性 \(J\) から式で決めます（2026-11-18〜）。今のファーム（TC を作り直した版）は実機に書き込まれておらず、0.15 の効きも実機では確かめていません。
 
 
 !!! warning "【シム／ホスト検証】"
     対象: [`drive.c`][drive-c] の `UpdateWheelLimit` / `UpdateSlipLimiter` / `ApplyAbs` / `ApplySpeedPiAbs`、[`drive.h`][drive-h]、
-    [`control_params.h`][params-h]。確認した版: ファーム `6b5bdb3`、上位 `2d0a44e`。
-    **目標スリップ率は車両の校正 7（タイヤ）、ゲインは校正 8（実機で交差周波数を振る）で決める。TC を `TractionLimiter` に作り直したファーム
-    （2026-11-09）は書き込みの記録が無く、校正 8 も録り直していない**
+    [`control_params.h`][params-h]。確認した版: ファーム `d6885be`、上位 `8ee583b`。
+    **目標スリップ率は 0.15 の固定値、ゲインは校正 6 の慣性 \(J\) から式で出す（校正 8 は 2026-11-18 に廃止）。TC を `TractionLimiter` に作り直したファーム
+    （2026-11-09）は書き込みの記録が無く、0.15 は fwsim（机上）でしか確かめていない**
     （ファーム `CLAUDE.md`「現在の状態」、上位 `PROGRESS.md`、[検証状況](../development/status.md)）。
 
 3 つの機能は、**スリップを目標に保つ同じ形の PI** でトルクの上限を決めます。違うのは止め方だけです（[2.](#2-連続の-pi-でトルクの上限を決める)）。
@@ -147,30 +147,36 @@ $$
 | パラメータ | param_id | 範囲 | 現在値 | 意味 |
 |---|---|---|---|---|
 | `slip_speed_floor_m_s` | 0x0015 | 0.1〜2.0 | 0.5 | スリップ率の分母の下限 |
-| `tc_slip_target` | 0x0011 | 0.02〜1.0 | 0.2229 | TC が保つスリップ率 |
+| `tc_slip_target` | 0x0011 | 0.02〜1.0 | 0.15 | TC が保つスリップ率 |
 | `tc_kp_nm_per_m_s` | 0x0012 | 0〜1.0 | 0.14324 | 偏差→トルク上限（比例） |
 | `tc_ki_nm_per_m` | 0x0013 | 0〜50 | 2.1486 | 同（積分） |
 | `tc_min_torque_nm` | 0x0014 | 0〜0.05 | 0 | 上限の下限 |
 | `wheel_lift_diff_threshold_m_s` | 0x0051 | 0.05〜3.0 | 0.35 | 片輪浮きの先走りしきい値 |
-| `abs_slip_target` | 0x0071 | 0.02〜1.0 | 0.1216 | ABS が保つスリップ率 |
+| `abs_slip_target` | 0x0071 | 0.02〜1.0 | 0.15 | ABS が保つスリップ率 |
 | `abs_kp_nm_per_m_s` | 0x0072 | 0〜1.0 | 0.07162 | ABS 比例 |
 | `abs_ki_nm_per_m` | 0x0073 | 0〜50 | 1.0743 | ABS 積分 |
 
 !!! info "目標スリップ率とゲインの決め方"
-    目標とゲインは別の校正で決めます（上位の `docs/calibration.md` §4.7・§4.8）。
+    2026-11-18 に、床・タイヤごとに測る方式（校正 7 が目標、校正 8 が実機で交差周波数を振ってゲイン）をやめ、
+    どちらも測らずに決めるようにしました（上位の `docs/calibration.md` §4.8、[`tools/calib/slip_gains.py`][slip-gains-py]）。
 
-    **目標スリップ率（校正 7、[`tools/calib/tyre.py`][tyre-py]）**: TC・ABS を切り、直線でトルクを 0 から最大までゆっくり上げて
-    「スリップ率 → 前後力」の曲線を測り、**力が最大の 95% に届く最小のスリップ率**を目標にします（上限 0.3。それより先は横力をほぼ失う）。
-    TC は各輪が同じ目標を使うので左右の平均、ABS は滑りやすい方に合わせます。
+    **目標スリップ率は TC・ABS とも 0.15 で固定**（`SLIP_TARGET`）。前後の力はタイヤの肩より先でほぼ平らで
+    （fwsim で目標 0.12〜0.40 の発進の効率は 0.945〜0.950）、目標を上げるほど横グリップが減り、立ち上がりでリアが出やすくなります。
+    つまり目標は「タイヤの山」ではなく**前後と横への配分の方針**です。旧値（TC 0.22・ABS 0.12）と比べて、fwsim の全場面で前後の効率はほぼ同じ
+    （−1.5%〜+4%）で、駆動側の横グリップの残りは 4〜12 ポイント増えます（立ち上がりのリアの出は 0.89 → 0.72）。
+    低すぎる目標は実機の右輪の肩（0.13〜0.25）に届かず加速を削り、ABS では左右の μ が違うときに崩れます。
 
-    **ゲイン（校正 8、[`tools/calib/tc_gain.py`][tc-gain-py]）**: 式では決めません。スリップ速度はトルクに対してほぼ積分器
-    \((r/J)/s\) なので、交差周波数 \(\omega_c\) を決めれば \(k_p = \omega_c J / r\)、\(k_i = k_p\,\omega_c/\mathrm{ratio}\) です。
-    \(\omega_c\) を 15〜240 rad/s の梯子で上げながら全開の発進（TC）と最大の制動（ABS）を実走し、最初に発振した \(\omega_c\) の半分以下
-    （ゲイン余裕 2 倍）で、スリップ率を目標に保てたもののうち最大を採ります。以前は位相余裕の式で決めていましたが、
-    実機では高すぎて振動しました（制動側の周速は TC・ABS を切ってもトルクを掛けると揺れ、式の前提の滑らかなプラントが成り立たない）。
+    **ゲインは後輪の慣性 \(J\) から式で決めます。** スリップ速度はトルクに対してほぼ積分器 \((r/J)/s\) なので、
+    交差周波数 \(\omega_c\) を決めれば \(k_p = \omega_c J / r\)、\(k_i = k_p\,\omega_c/\mathrm{ratio}\) です。
+    \(\omega_c\) と ratio は、廃止した校正 8 が実機で採った値（TC は 120 rad/s・8、ABS は 60 rad/s・4）に固定しています。
+    校正 8 は \(\omega_c\) を 15〜240 rad/s の梯子で上げて全開の発進と最大の制動を実走し、発振の手前をゲイン余裕 2 倍で採っていました
+    （位相余裕の式で設計したゲインは実機では高すぎて振動した）。\(J\) は校正 6 が書くので、校正 6 を適用すればゲインも決まります
+    （\(J = 3.581\times10^{-5}\) で上の表の値になる）。
 
+    ABS の \(\omega_c\) は、低い μ のシムでは 90 のほうが目標を保てましたが、実機の発振（120）への余裕が 1.33 倍しかないため、実機の値の 60 を残しています（2026-11-18）。
+
+    校正 7（[`tools/calib/tyre.py`][tyre-py]）は肩のスリップ率を測って、固定の 0.15 と大きく食い違わないか（2 倍を超える輪が無いか）を確かめるだけになりました。
     効きは校正 9（`calib_traction_check`）で、スリップ率が目標に保たれ振動しないかを実機で確かめます。
-    なお、上位の `PROGRESS.md` は「TC のゲインは旧い数値最適化の値のまま」で、TC を作り直したファームを書き込んでから校正 8 を録り直す、としています。
 
 ## 7. 設計上の教訓
 
@@ -184,4 +190,4 @@ $$
 [params-h]: https://github.com/banbatakumi/AutonomousCar/blob/main/Program/MainF446RE_V3/src/control/control_params.h
 [vehicle-toml]: https://github.com/banbatakumi/AutonomousCar_RasPi/blob/master/surge_mk2/config/vehicle.toml
 [tyre-py]: https://github.com/banbatakumi/AutonomousCar_RasPi/blob/master/surge_mk2/tools/calib/tyre.py
-[tc-gain-py]: https://github.com/banbatakumi/AutonomousCar_RasPi/blob/master/surge_mk2/tools/calib/tc_gain.py
+[slip-gains-py]: https://github.com/banbatakumi/AutonomousCar_RasPi/blob/master/surge_mk2/tools/calib/slip_gains.py

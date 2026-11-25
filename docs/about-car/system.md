@@ -6,7 +6,7 @@
     - Pi の中は役割ごとに別プロセスに分かれ、内部のバスでつながっています。
 
 !!! note "【設計の説明】"
-    確認した版: ファーム `fc6956c`、上位 `7c7054e`（2026-11-15）。
+    確認した版: ファーム `d6885be`、上位 `8ee583b`（2026-11-20）。
 
 ## 役割分担
 
@@ -50,7 +50,7 @@ flowchart TB
         PLAN[planning_node]
         TEL[telemetry_node<br/>WebSocket サーバ]
         CAM[camera_node]
-        PER[cam_perception_node ほか]
+        PER[認識・推論のノード<br/>stereo・cam_e2e ほか]
     end
     GUI[ブラウザの GUI]
 
@@ -78,7 +78,7 @@ flowchart TB
 | `surge-stereo` | 左右の画像を照合して距離を出す（`stereo_node`）。低い障害物の点を自動停止に送る |
 | `surge-telemetry` | ブラウザ GUI との WebSocket サーバ。操縦権・デッドマン・自律走行の中継 |
 | `surge-planning` | 点群から走行指令を作る（自動運転モードを持つ） |
-| `surge-cam-perception` / `surge-cam-e2e` / `surge-e2e-fusion`（点群＋画像の融合モデル）/ `surge-line-perception` / `surge-cam-track` | カメラ系の認識（走行可能領域、模倣学習、白線、対象追従） |
+| `surge-cam-e2e` / `surge-e2e-fusion`（点群＋画像の融合モデル）/ `surge-stereo-e2e`（視差＋画像のモデル）/ `surge-line-perception` / `surge-cam-track` | カメラ系の認識と推論（模倣学習、E2E、白線、対象追従）。`surge-stereo-e2e` は確認した時点で Pi には未導入 |
 | `surge-mdns` | `<ホスト名>.local` の問い合わせに、Wi-Fi 端末向けにユニキャストで答える補助（アクセスポイントがマルチキャストを中継しない環境の対策） |
 | `surge-arrow-signal`（任意） | 前方カメラで矢印信号を認識して経路を選ぶ。unit だけ置き、既定では無効 |
 | `surge-logger`（任意） | mcap 形式の記録。SD への書き込みを避けるため既定では入れない |

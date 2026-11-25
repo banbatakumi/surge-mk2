@@ -8,7 +8,7 @@
 
 !!! note "【設計の説明】"
     対象: [`io_node.py`][io-node]、[`telemetry_node.py`][telemetry-node]、[`planning_node.py`][planning-node]、[`vehicle.toml`][vehicle-toml] の `[safety]`。
-    確認した版: 上位 `2d0a44e`。再 ARM ラッチ（2026-10-14 の修正）は **【未検証】**（[検証状況](../development/status.md)）。
+    確認した版: 上位 `8ee583b`。再 ARM ラッチ（2026-10-14 の修正）は **【未検証】**（[検証状況](../development/status.md)）。
 
 STM32 側の安全層（[安全層とフェイルセーフ](../control/safety.md)）に対して、Pi 側は
 **「走ってよい条件を、独立した複数の場所で別々に確かめる」**作りです。どれか 1 つが壊れても走り出さないことを狙っています。
@@ -23,7 +23,7 @@ STM32 側の安全層（[安全層とフェイルセーフ](../control/safety.md
     - `protocol_version` が一致している（不一致・未確認なら不可）
     - STM32 の LIMITS（速度・舵角の上限）を受信している
     - STM32 が GPIO6 のハートビートを検出している（検出していなければ E-Stop が効かないので封印する。`--no-heartbeat` で動かすときを除く）
-    - `vehicle.toml` の `[control]`（ステアのリンク換算を含む）が STM32 に入っている（[同期の仕組み](../control/protocol.md#調整パラメータの同期)）
+    - `vehicle.toml` の `[control]`（ステアのリンク換算、機能の ON/OFF、自動停止の余裕を含む）が STM32 に入っている（[同期の仕組み](../control/protocol.md#調整パラメータの同期)）
 3. 人が GUI で ARM を保持している。
 4. 再 ARM ラッチが掛かっていない（下記）。
 
@@ -58,6 +58,7 @@ flowchart LR
 - GUI が 50 Hz で送り続けている限りだけ走る。途絶は DISARM に落とす。
 - E-Stop（GUI・STM32 のどちらでも）、操縦権の解放、接続断、デッドマンは、いずれも **engage も同時に落とす**。再開は人の engage から。
 - `auto/cmd` が **200 ms** 途絶したら、engage したままでも**制動**に読み替える（`auto_cmd_stale_ms`）。
+  planning が engage していない間に出す待機の指令（`planning:idle`）も、自律の指令として中継せず、同じく最大制動・舵保持にします（2026-11-17〜）。
 
 ## デッドマンは 3 段
 

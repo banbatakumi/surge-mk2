@@ -6,7 +6,7 @@
     - 地図を使う走行のミッションの最後に、停止点から引き継いで駐車することもできます。
 
 !!! info "【シム／ホスト検証】"
-    対象: [`park_to_point.py`][planner-py]、[`raspi/nav/`][nav-dir] の `scan_anchor.py`・`local_map.py`・`hybrid_astar.py`・`reeds_shepp.py`。確認した版: 上位 `2d0a44e`。
+    対象: [`park_to_point.py`][planner-py]、[`raspi/nav/`][nav-dir] の `scan_anchor.py`・`local_map.py`・`hybrid_astar.py`・`reeds_shepp.py`。確認した版: 上位 `8ee583b`。
     数値はシミュレータ（`sim.park_bench`）の値です。Hybrid A* と局所地図を [C で書き直して](../../development/performance.md)からは、実機ではまだ走らせていません（開発記録）。
 
 ## しくみ

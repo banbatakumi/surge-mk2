@@ -6,7 +6,7 @@
     - コミットは 3 つのリポジトリとこのサイトで、合わせて約 720 件です。下の年表は、その中から節目になったものを月ごとに拾ったものです。
 
 !!! note "この記録の出どころ"
-    各リポジトリの `git log`（全ブランチ）と、上位の開発記録（`PROGRESS.md`・`docs/stereo_plan.md`）から作りました（2026-11-15 時点）。
+    各リポジトリの `git log`（全ブランチ）と、上位の開発記録（`PROGRESS.md`・`docs/stereo_plan.md`）から作りました（2026-11-20 時点）。
     **Mark.1（Raspberry Pi 3 の手動遠隔操縦 `robotcar`、制御基板 V1・V2 とその旧ファーム、旧シミュレータ）の開発は含めていません。** Mark.2 の記録は、モータドライバ（`BLDC`）と、制御基板 V3 以降のファームと基板、Raspberry Pi 5 の上位ソフトです。
     日付はコミットの日付です。**基板の「発注」や「完成」は、製造データを作ったコミットの日付からの推定**で、実際の発注日とはずれることがあります。
 
@@ -127,6 +127,12 @@
 | 11-13 | ファーム | ウィンカーの点滅の仕方を選べるようにした（`bf9e838`） |
 | 11-14〜15 | 上位 | 新しいコースの実機の記録をもとに、自己位置の探し方と「壁のずれ」の扱いを直した（`7c7054e`）。[地図と自己位置推定](../autonomy/mapping.md) |
 | 11-15 | ファーム | **ステレオで見た障害物で止まる自動停止**（`fc6956c`）。[安全層](../control/safety.md#stereo-auto-stop) |
+| 11-16〜17 | 上位 | 会場の記録でステレオの照合を詰め（ARM 中 15 Hz・露光を短く）、カメラを YUV420 にした（`243c033`・`a1799cb`）。全体を横断レビューして対処した。[ノード構成](../autonomy/index.md#stereo) |
+| 11-17 | 上位 | **LiDAR を使わずに走るステレオ E2E**（`3edf484`）。[ステレオ E2E](../autonomy/modes/stereo-e2e.md) |
+| 11-17 | ファーム | 受信の再同期と設定の写し方を直し、ステレオのフレーム間隔を Pi に合わせた（`d6885be`）。[UART プロトコル](../control/protocol.md) |
+| 11-18 | 上位 | TC・ABS の目標スリップ率を 0.15 に固定し、ゲインを式で決めるようにして校正 8 をやめた（`841bec5`）。[スリップ制御](../control/traction.md) |
+| 11-19 | 上位 | 技術的負債を棚卸しし、大きいノードを分け、学習の書き出しを共通にした（`e6a73c2`・`177e437` ほか） |
+| 11-20 | 上位 | **全域の再特定を分枝限定法に作り直し、走行中に自己位置を見張って復帰する**ようにした（`9edb6db`）。カメラのセグメンテーション走行を削除した（`ab25454`）。[地図と自己位置推定](../autonomy/mapping.md#watchdog) |
 
 ## 月ごとのコミット数
 
@@ -146,8 +152,8 @@
 | 2026-08 | 5 | 26 | 116 | |
 | 2026-09 | 2 | 36 | 58 | |
 | 2026-10 | 6 | 34 | 158 | |
-| 2026-11 | 5 | 22 | 72 | 18 |
-| **合計** | **161** | **141** | **404** | **18** |
+| 2026-11 | 5 | 25 | 133 | 20 |
+| **合計** | **161** | **144** | **465** | **20** |
 
 2026 年 8 月を境に、作業の中心が基板とファームから上位のソフトへ移っています。
 
@@ -168,7 +174,7 @@
 
 ---
 
-**出典**: `BLDC`・`AutonomousCar`（制御基板 V3 以降）・`AutonomousCar_RasPi`（`surge_mk2/`）・`surge-mk2` の `git log --all`（2026-11-15）、上位の [`PROGRESS.md`][progress] と [`docs/stereo_plan.md`][stereo-plan]。
+**出典**: `BLDC`・`AutonomousCar`（制御基板 V3 以降）・`AutonomousCar_RasPi`（`surge_mk2/`）・`surge-mk2` の `git log --all`（2026-11-20）、上位の [`PROGRESS.md`][progress] と [`docs/stereo_plan.md`][stereo-plan]。
 
 [progress]: https://github.com/banbatakumi/AutonomousCar_RasPi/blob/master/surge_mk2/PROGRESS.md
 [stereo-plan]: https://github.com/banbatakumi/AutonomousCar_RasPi/blob/master/surge_mk2/docs/stereo_plan.md
